@@ -1,0 +1,9 @@
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+app/hillmedia.jks
+web/node_modules/
+web/dist/
