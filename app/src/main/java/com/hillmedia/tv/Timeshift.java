@@ -58,18 +58,32 @@ public final class Timeshift {
         byte[] buf = new byte[64 * 1024];
         while (!stop) {
             HttpURLConnection c = null;
+            long before = written;
             try {
-                c = (HttpURLConnection) new URL(url).openConnection();
-                c.setRequestProperty("User-Agent", ProviderProxy.UA);
-                c.setConnectTimeout(15000);
-                c.setReadTimeout(20000);
-                c.setInstanceFollowRedirects(true);
-                httpCode = c.getResponseCode();
+                // Follow redirects ourselves: providers often bounce http -> https or to another server,
+                // which Android won't follow on its own
+                String u = url;
+                for (int hop = 0; ; hop++) {
+                    c = (HttpURLConnection) new URL(u).openConnection();
+                    c.setRequestProperty("User-Agent", ProviderProxy.UA);
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(20000);
+                    c.setInstanceFollowRedirects(false);
+                    httpCode = c.getResponseCode();
+                    if (httpCode >= 300 && httpCode < 400 && hop < 6) {
+                        String loc = c.getHeaderField("Location");
+                        c.disconnect();
+                        if (loc == null) throw new IOException("Redirect without address");
+                        u = new URL(new URL(u), loc).toString();
+                        continue;
+                    }
+                    break;
+                }
                 if (httpCode >= 400) throw new IOException("HTTP " + httpCode);
-                attempts = 0;
                 try (InputStream in = c.getInputStream()) {
                     int n;
                     while (!stop && (n = in.read(buf)) > 0) {
+                        if (written == before) attempts = 0; // it's flowing
                         synchronized (lock) {
                             out.seek(written);
                             out.write(buf, 0, n);
@@ -85,9 +99,11 @@ public final class Timeshift {
                         }
                     }
                 }
+                if (written == before && !stop) throw new IOException("No data"); // connected but nothing came
             } catch (Exception e) {
-                // dropped: reconnect (the stream picks up from "now")
-                if (++attempts >= 6 || httpCode >= 400) {
+                // dropped: reconnect (the stream picks up from "now"); a refusal is retried briefly too,
+                // since the provider may still be closing the preview window's connection
+                if (++attempts >= (written == 0 ? 3 : 6)) {
                     failed = true;
                     break;
                 }
@@ -157,9 +173,10 @@ public final class Timeshift {
         @Override
         public int read(byte[] buffer, int offset, int length) throws IOException {
             if (length == 0) return 0;
-            long deadline = System.currentTimeMillis() + 25000;
+            long deadline = System.currentTimeMillis() + 15000;
             synchronized (lock) {
                 while (written <= pos) {
+                    if (failed) throw new IOException("The channel couldn't be recorded");
                     if (stop) return C.RESULT_END_OF_INPUT; // recording finished
                     long wait = deadline - System.currentTimeMillis();
                     if (wait <= 0) throw new IOException("No data from the channel");

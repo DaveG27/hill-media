@@ -202,7 +202,7 @@ public class PlayerActivity extends Activity {
             @Override
             public void onPlayerError(PlaybackException error) {
                 // The provider won't serve the live channel in the recordable (.ts) form: play it the old way
-                if (timeshift != null && timeshift.failed() && timeshift.httpCode() >= 400) {
+                if (timeshift != null && (timeshift.failed() || timeshift.written() == 0)) {
                     timeshiftOff = true;
                     stopTimeshift();
                     player.release();
