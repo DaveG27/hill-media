@@ -105,7 +105,7 @@ public class PlayerActivity extends Activity {
         bNext.setTextSize(16);
         bNext.setPadding(0, 8, 0, 0);
         bTech = new TextView(this);
-        bTech.setTextColor(Color.parseColor("#55B2F2"));
+        bTech.setTextColor(Color.parseColor("#3DDC84"));
         bTech.setTextSize(15);
         bTech.setPadding(0, 10, 0, 0);
         banner.addView(bTitle);

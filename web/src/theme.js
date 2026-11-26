@@ -13,7 +13,7 @@ export const THEMES = {
 };
 
 export const ACCENTS = {
-  sunset: { name: 'Hill sunset', c: '#ff8a5c' },
+  hill:   { name: 'Hill green',  c: '#3ddc84' },
   blue:   { name: 'Classic blue', c: '#55b2f2' },
   gold:   { name: 'Plex gold',   c: '#e5a00d' },
   green:  { name: 'Green',       c: '#3ecf8e' },
@@ -39,7 +39,7 @@ export const SIZES = {
 };
 
 const KEY = 'hillmedia_appearance';
-const DEFAULTS = { theme: 'classic', accent: 'sunset', text: 'white', size: '100', saver: '10' };
+const DEFAULTS = { theme: 'classic', accent: 'hill', text: 'white', size: '100', saver: '10' };
 
 export function loadAppearance() {
   try { return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; }

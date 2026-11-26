@@ -107,7 +107,7 @@ public class MultiActivity extends Activity {
         for (int k = 0; k < tiles.length; k++) {
             GradientDrawable fg = new GradientDrawable();
             fg.setColor(Color.TRANSPARENT);
-            if (k == sel) fg.setStroke(8, Color.parseColor("#55B2F2"));
+            if (k == sel) fg.setStroke(8, Color.parseColor("#3DDC84"));
             tiles[k].setForeground(fg);
             players[k].setVolume(k == sel ? 1f : 0f);
         }

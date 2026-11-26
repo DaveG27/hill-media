@@ -82,7 +82,7 @@ export default function Appearance({ sectionStyle, titleStyle, noteStyle }) {
       <div>
         <button
           type="button"
-          onClick={() => { const n = { theme: 'classic', accent: 'sunset', text: 'white', size: '100', saver: '10' }; setA(n); saveAppearance(n); }}
+          onClick={() => { const n = { theme: 'classic', accent: 'hill', text: 'white', size: '100', saver: '10' }; setA(n); saveAppearance(n); }}
           style={{ background: 'none', border: 'none', color: 'var(--hm-acc, #55b2f2)', cursor: 'pointer', font: 'inherit', padding: '6px 0' }}
         >
           Back to the standard Hill Media look
