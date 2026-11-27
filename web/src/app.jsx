@@ -2438,6 +2438,17 @@ function App() {
     else if (mvList.length < mvMax) saveMv([...mvList, { stream_id: ch.stream_id, name: ch.name, num: ch.num }]);
   };
 
+  // ---------- Subtitles on/off by default (stored by the app's player) ----------
+  const [subsDefault, setSubsDefault] = useState(() => {
+    try { return !!(window.HillNative && window.HillNative.subtitlesOn && window.HillNative.subtitlesOn()); } catch (e) { return false; }
+  });
+  useEffect(() => {
+    // The player may have changed it (Menu button / CC) since; read it again when Settings opens.
+    if (activeView === 'settings') {
+      try { if (window.HillNative && window.HillNative.subtitlesOn) setSubsDefault(!!window.HillNative.subtitlesOn()); } catch (e) {}
+    }
+  }, [activeView]);
+
   // ---------- Voice search ----------
   const [hasVoice] = useState(() => {
     try { return !!(window.HillNative && window.HillNative.hasVoice && window.HillNative.hasVoice()); } catch (e) { return false; }
@@ -4918,6 +4929,19 @@ function App() {
               {/* PLAYBACK */}
               <div style={styles.settingsSection}>
                 <h3 style={styles.settingsTitle}>Playback</h3>
+                {nativeOK && typeof window.HillNative.setSubtitles === 'function' && (
+                  <label style={{ ...styles.checkRow, marginBottom: 8 }}>
+                    <input
+                      type="checkbox"
+                      checked={subsDefault}
+                      onChange={(e) => {
+                        try { window.HillNative.setSubtitles(e.target.checked); } catch (err) {}
+                        setSubsDefault(e.target.checked);
+                      }}
+                    />
+                    Subtitles on by default (when a film, episode or channel has them)
+                  </label>
+                )}
                 {IS_TV && (
                   <label style={{ ...styles.checkRow, marginBottom: 8 }}>
                     <input

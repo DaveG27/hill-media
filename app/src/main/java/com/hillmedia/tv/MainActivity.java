@@ -613,6 +613,13 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return "{}"; }
         }
 
+        /** Settings > Playback > Subtitles on by default (the player reads the same setting). */
+        @JavascriptInterface
+        public boolean subtitlesOn() { return activity.getSharedPreferences("player", MODE_PRIVATE).getBoolean("subs_on", false); }
+
+        @JavascriptInterface
+        public void setSubtitles(boolean on) { activity.getSharedPreferences("player", MODE_PRIVATE).edit().putBoolean("subs_on", on).apply(); }
+
         /** Settings > Check for updates. */
         @JavascriptInterface
         public void checkUpdate() { activity.runOnUiThread(() -> Updater.check(activity, true)); }
