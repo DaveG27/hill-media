@@ -84,6 +84,12 @@ public class PlayerActivity extends Activity {
         view.setControllerShowTimeoutMs(3000);
         view.setControllerAutoShow(false);
         view.setShowSubtitleButton(true);
+        // Subtitles a little larger, white on a soft black box: easier to read from the sofa.
+        if (view.getSubtitleView() != null) {
+            view.getSubtitleView().setFractionalTextSize(androidx.media3.ui.SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * 1.25f);
+            view.getSubtitleView().setStyle(new androidx.media3.ui.CaptionStyleCompat(Color.WHITE, Color.parseColor("#99000000"),
+                    Color.TRANSPARENT, androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, null));
+        }
         setContentView(view);
 
         // Channel banner (bottom): number + name, now with progress, and next. Shown briefly after switching.
@@ -295,7 +301,7 @@ public class PlayerActivity extends Activity {
     }
 
     private void applySubtitles(boolean on) {
-        String lang = Locale.getDefault().getLanguage();
+        String lang = prefs().getString("subs_lang", Locale.getDefault().getLanguage());
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !on)
                 .setPreferredTextLanguages(lang, "en")
@@ -304,15 +310,55 @@ public class PlayerActivity extends Activity {
                 .build());
     }
 
+    /** Subtitle tracks in this film / channel, as (group, track index) pairs. */
+    private java.util.List<Object[]> textTracks() {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int i = 0; i < g.length; i++) if (g.isTrackSupported(i)) out.add(new Object[] { g, i });
+        }
+        return out;
+    }
+
+    private static String langName(androidx.media3.common.Format f, int n) {
+        String l = f.language;
+        String name = l == null || l.isEmpty() || "und".equals(l) ? "" : new Locale(l).getDisplayLanguage(Locale.UK);
+        if (f.label != null && !f.label.isEmpty()) name = name.isEmpty() ? f.label : name + " (" + f.label + ")";
+        return name.isEmpty() ? "Subtitles " + n : name;
+    }
+
+    /** ☰ / Captions: Off → each subtitle language in turn → Off. */
     private void toggleSubtitles() {
-        if (!player.getCurrentTracks().containsType(C.TRACK_TYPE_TEXT)) {
+        java.util.List<Object[]> L = textTracks();
+        if (L.isEmpty()) {
             Toast.makeText(this, "No subtitles available for this", Toast.LENGTH_SHORT).show();
             return;
         }
-        boolean on = !subsOn();
-        prefs().edit().putBoolean("subs_on", on).apply();
-        applySubtitles(on);
-        Toast.makeText(this, on ? "Subtitles on" : "Subtitles off", Toast.LENGTH_SHORT).show();
+        int cur = -1;
+        if (subsOn()) {
+            for (int k = 0; k < L.size(); k++) {
+                androidx.media3.common.Tracks.Group g = (androidx.media3.common.Tracks.Group) L.get(k)[0];
+                if (g.isTrackSelected((int) L.get(k)[1])) { cur = k; break; }
+            }
+            if (cur < 0) cur = 0;
+        }
+        int next = cur + 1;
+        if (next >= L.size() || (cur >= 0 && L.size() == 1)) {
+            prefs().edit().putBoolean("subs_on", false).apply();
+            applySubtitles(false);
+            Toast.makeText(this, "Subtitles off", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        androidx.media3.common.Tracks.Group g = (androidx.media3.common.Tracks.Group) L.get(next)[0];
+        int idx = (int) L.get(next)[1];
+        prefs().edit().putBoolean("subs_on", true).apply();
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setOverrideForType(new androidx.media3.common.TrackSelectionOverride(g.getMediaTrackGroup(), idx))
+                .build());
+        String name = langName(g.getTrackFormat(idx), next + 1);
+        if (g.getTrackFormat(idx).language != null) prefs().edit().putString("subs_lang", g.getTrackFormat(idx).language).apply();
+        Toast.makeText(this, "Subtitles: " + name + (L.size() > 1 ? "   (press again for " + (next + 1 < L.size() ? "the next" : "off") + ")" : ""), Toast.LENGTH_LONG).show();
     }
 
     /** Stays on screen with the exact reason so it can be read from the sofa. Back closes it. */
@@ -412,6 +458,7 @@ public class PlayerActivity extends Activity {
             } else sb.append("Picture quality: checking…");
         } catch (Exception ignored) { }
         if (rateBps > 0) sb.append(String.format(Locale.UK, "  ·  using %.1f Mbps", rateBps / 1e6));
+        try { if (!textTracks().isEmpty()) sb.append(subsOn() ? "  ·  subtitles on (☰)" : "  ·  subtitles available (☰)"); } catch (Exception ignored) { }
         return sb.toString();
     }
 
