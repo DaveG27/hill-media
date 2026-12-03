@@ -164,12 +164,34 @@ public class PlayerActivity extends Activity {
                     @Override public void onTransferEnd(androidx.media3.datasource.DataSource s, androidx.media3.datasource.DataSpec d, boolean net) { }
                 });
 
-        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
+        // Bigger audio buffer: Bluetooth headphones (e.g. Shokz) crackle or drop out when the
+        // default short buffer runs dry for a moment while the box is busy recording live TV.
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this) {
+            @Override
+            protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(android.content.Context ctx, boolean enableFloatOutput, boolean enableAudioTrackPlaybackParams) {
+                return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(ctx)
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                        .setAudioTrackBufferSizeProvider(new androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider.Builder()
+                                .setMinPcmBufferDurationUs(500_000)
+                                .setMaxPcmBufferDurationUs(1_500_000)
+                                .setPcmBufferMultiplicationFactor(8)
+                                .build())
+                        .build();
+            }
+        }
                 .setEnableDecoderFallback(true)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER);
 
         player = new ExoPlayer.Builder(this, renderers)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(http))
+                // Tell Android this is film/TV audio (steady Bluetooth handling, pauses for calls)
+                .setAudioAttributes(new androidx.media3.common.AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                        .build(), true)
+                // Keep Wi-Fi at full power while streaming (power-saving Wi-Fi fights Bluetooth on many boxes)
+                .setWakeMode(C.WAKE_MODE_NETWORK)
                 .build();
         player.setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT);
         applySubtitles(subsOn());
