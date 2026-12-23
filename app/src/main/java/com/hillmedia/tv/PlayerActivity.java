@@ -91,6 +91,12 @@ public class PlayerActivity extends Activity {
                     Color.TRANSPARENT, androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, null));
         }
         setContentView(view);
+        // The gear on the on-screen controls opens our menu (Audio sync, Subtitles) - works on any remote
+        View gear = view.findViewById(androidx.media3.ui.R.id.exo_settings);
+        if (gear != null) {
+            gear.setVisibility(View.VISIBLE);
+            gear.setOnClickListener(v -> showPlayerMenu());
+        }
 
         // Channel banner (bottom): number + name, now with progress, and next. Shown briefly after switching.
         banner = new android.widget.LinearLayout(this);
@@ -709,8 +715,47 @@ public class PlayerActivity extends Activity {
         return null;
     }
 
+    // Long press of OK opens the player menu (for remotes with no Menu button, like Homatics)
+    private boolean okHeld = false, okLong = false;
+
+    private final Runnable okLongPress = () -> {
+        if (okHeld && !okLong) { okLong = true; showPlayerMenu(); }
+    };
+
+    private boolean isOk(int code) {
+        return code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER;
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (player != null && isOk(event.getKeyCode())) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                okHeld = true; okLong = false;
+                hideHandler.removeCallbacks(okLongPress);
+                hideHandler.postDelayed(okLongPress, 700);   // held 0.7 s = long press
+                return true;
+            }
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (okHeld && !okLong && event.getRepeatCount() >= 8) okLongPress.run();
+                return true;
+            }
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                hideHandler.removeCallbacks(okLongPress);
+                boolean wasShort = okHeld && !okLong;
+                okHeld = false; okLong = false;
+                if (!wasShort) return true;
+                if (shortOk()) return true;
+                // OK on the gear: our menu (Audio sync, Subtitles), not the player's own speed menu
+                View f = view.findFocus();
+                if (f != null && f.getId() == androidx.media3.ui.R.id.exo_settings) {
+                    showPlayerMenu();
+                    return true;
+                }
+                // Let the focused on-screen button get a normal press
+                view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, event.getKeyCode()));
+                return view.dispatchKeyEvent(event) || super.dispatchKeyEvent(event);
+            }
+        }
         if (event.getAction() == KeyEvent.ACTION_DOWN && player != null) {
             scheduleHide();
             switch (event.getKeyCode()) {
@@ -735,24 +780,6 @@ public class PlayerActivity extends Activity {
                 case KeyEvent.KEYCODE_CAPTIONS:
                     toggleSubtitles();
                     return true;
-                case KeyEvent.KEYCODE_DPAD_CENTER:
-                case KeyEvent.KEYCODE_ENTER:
-                    // Paused live TV: OK carries on from where you paused
-                    if (timeshift != null && !player.getPlayWhenReady()) {
-                        player.play();
-                        return true;
-                    }
-                    // Live TV: OK shows what's on, the picture quality and the data being used.
-                    if (!player.isCurrentMediaItemSeekable() && !view.isControllerFullyVisible()) {
-                        showInfo();
-                        return true;
-                    }
-                    if (!view.isControllerFullyVisible()) {
-                        player.setPlayWhenReady(!player.getPlayWhenReady());
-                        view.showController();
-                        return true;
-                    }
-                    break;
                 case KeyEvent.KEYCODE_LAST_CHANNEL:
                     if (channels != null) return previous();
                     break;
@@ -791,6 +818,27 @@ public class PlayerActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Reminders.top = new java.lang.ref.WeakReference<>(this);
+    }
+
+    // A quick press of OK
+    private boolean shortOk() {
+        scheduleHide();
+            // Paused live TV: OK carries on from where you paused
+            if (timeshift != null && !player.getPlayWhenReady()) {
+                player.play();
+                return true;
+            }
+            // Live TV: OK shows what's on, the picture quality and the data being used.
+            if (!player.isCurrentMediaItemSeekable() && !view.isControllerFullyVisible()) {
+                showInfo();
+                return true;
+            }
+            if (!view.isControllerFullyVisible()) {
+                player.setPlayWhenReady(!player.getPlayWhenReady());
+                view.showController();
+                return true;
+            }
+        return false;
     }
 
     @Override
