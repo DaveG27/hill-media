@@ -24,8 +24,9 @@ import java.util.Map;
  */
 final class ProviderProxy {
 
-    /** The provider refuses browser user agents, so identify as the app. */
-    static final String UA = "HillMedia/1.0 (Linux; Android)";
+    /** Identify as a normal browser: the provider's current server is known to accept this. */
+    static final String UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
     private ProviderProxy() {}
 
