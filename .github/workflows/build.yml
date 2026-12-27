@@ -28,6 +28,14 @@ jobs:
           npx vite build
           cp -r dist/. ../app/src/main/assets/
 
+      - name: Check server setting
+        env:
+          V: ${{ secrets.PROVIDER_SERVER }}
+        run: |
+          C=$(printf %s "$V" | tr -d '[:space:]' | sed 's#/*$##')
+          [ "$(printf %s "$C" | sha256sum | cut -d' ' -f1)" = "b404cbd26ae1e31bc07450c1aca6d797dc29ef8f415516e642a8dd92191c3bba" ]
+          grep -rqF "$C" web/dist
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
