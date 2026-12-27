@@ -12,6 +12,7 @@ import { SportView, MultiviewView, ScreenSaver, SpeedTest, CopySetup, ProblemRep
 import { diag, diagLog } from './diag.js';
 import Appearance from './Appearance.jsx';
 import { SERVER, BrandMark, AppUpdate } from './brand.jsx';
+import { carryOver } from './carryOver.js';
 
 // --- Styles ---
 const styles = {
@@ -824,7 +825,8 @@ function App() {
 
   // Newest login goes to the top of the saved list
   const saveAccount = (creds) => {
-    persistAccounts([creds, ...accounts.filter((a) => !sameAccount(a, creds))]);
+    // One provider, so the same username is the same account even if the address has changed
+    persistAccounts([creds, ...accounts.filter((a) => a.username !== creds.username)]);
   };
 
   const removeAccount = (acc) => {
@@ -883,6 +885,8 @@ function App() {
       setAccountInfo({ ...authData.user_info, checkedAt: Date.now() });
       try { window.__hmServerTz = (authData.server_info && authData.server_info.timezone) || ''; } catch (e) {}
       const creds = { server: base, username: user, password: pass };
+      // Before anything is loaded: bring favourites etc. across if the provider address has changed
+      carryOver(localStorage, base, user).forEach((old) => cacheDelete(`${old}|${user}`));
       localStorage.setItem('hillmedia_xtream', JSON.stringify(creds));
       setCredentials(creds);
       saveAccount(creds);
